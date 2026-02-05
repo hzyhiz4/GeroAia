@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeroAi - Voice Edition</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    
+    <style>
+        :root { --bg: #0d1117; --sidebar: #161b22; --text: #e6edf3; --accent: #2f81f7; --border: #30363d; --user-bubble: #21262d; }
+        [data-theme="light"] { --bg: #ffffff; --sidebar: #f6f8fa; --text: #1f2328; --accent: #0969da; --border: #d0d7de; --user-bubble: #f3f4f6; }
+        * { box-sizing: border-box; margin: 0; padding: 0; transition: 0.2s; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: hidden; }
+
+        /* SIDEBAR */
+        .sidebar { position: fixed; top: 0; left: -320px; width: 300px; height: 100%; background: var(--sidebar); z-index: 100; padding: 20px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 15px; }
+        .sidebar.active { left: 0; }
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; z-index: 99; }
+        .overlay.active { display: block; }
+
+        /* MAIN */
+        .main { flex: 1; display: flex; flex-direction: column; width: 100%; position: relative; }
+        
+        /* HEADER */
+        .header { padding: 15px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); background: var(--bg); }
+        .header-title { font-size: 1.8rem; font-weight: 800; color: var(--accent); letter-spacing: 1.5px; }
+        .btn-header { background: none; border: none; color: var(--text); cursor: pointer; font-size: 26px; display: flex; align-items: center; }
+
+        #chat-window { flex: 1; overflow-y: auto; padding: 20px 5% 120px; display: flex; flex-direction: column; gap: 20px; scroll-behavior: smooth; }
+
+        /* BUBBLES */
+        .msg { max-width: 90%; line-height: 1.6; position: relative; font-size: 15px; }
+        .user-msg { align-self: flex-end; background: var(--user-bubble); padding: 12px 18px; border-radius: 18px 18px 0 18px; border: 1px solid var(--border); }
+        .ai-msg { align-self: flex-start; padding-left: 45px; width: 100%; }
+        .ai-msg::before { content: "G"; position: absolute; left: 0; top: 0; background: var(--accent); color: white; width: 35px; height: 35px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; }
+
+        /* FOOTER ACTIONS */
+        .msg-tools { display: flex; gap: 15px; margin-top: 10px; font-size: 13px; color: var(--accent); }
+        .tool-btn { cursor: pointer; display: flex; align-items: center; gap: 5px; opacity: 0.8; }
+        .tool-btn:hover { opacity: 1; }
+
+        /* CODE BLOCK */
+        .code-container { margin: 15px 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #000; }
+        .code-header { background: #2d2d2d; color: #aaa; padding: 8px 15px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .copy-btn { background: #30363d; color: #fff; border: none; padding: 5px 12px; border-radius: 5px; cursor: pointer; font-size: 11px; }
+        pre { margin: 0 !important; padding: 15px !important; background: #0d1117 !important; overflow-x: auto; }
+
+        /* INPUT AREA */
+        .input-area { position: fixed; bottom: 0; left: 0; right: 0; padding: 20px 5%; background: linear-gradient(transparent, var(--bg) 50%); }
+        .input-wrap { background: var(--sidebar); border: 1px solid var(--border); border-radius: 30px; display: flex; padding: 5px 15px; align-items: center; }
+        input { flex: 1; background: transparent; border: none; color: inherit; padding: 12px; outline: none; font-size: 16px; }
+        .btn-voice { color: var(--accent); font-size: 20px; cursor: pointer; margin-right: 10px; }
+        .btn-voice.listening { color: #ff4d4d; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="overlay" id="overlay" onclick="toggleMenu()"></div>
+
+<div class="sidebar" id="sidebar">
+    <h2 style="color:var(--accent)">GeroAi Config</h2>
+    <div style="background: var(--bg); padding: 12px; border-radius: 10px; border: 1px solid var(--border);">
+        <label style="font-size: 11px; font-weight: bold;">AI SIFAT</label>
+        <textarea id="perso" rows="4" style="width:100%; background:transparent; color:inherit; border:1px solid var(--border); margin-top:5px; padding:8px; font-size:12px; outline:none; resize:none;">Kamu GeroAi. Selalu jawab pakai Bahasa Indonesia yang santai. Jika user minta kode, berikan dalam SATU BLOK UTUH.</textarea>
+        <button onclick="savePerso()" style="width:100%; margin-top:10px; padding:8px; border-radius:8px; background:var(--accent); color:white; border:none; cursor:pointer; font-weight:bold;">SIMPAN</button>
+    </div>
+    <div id="history" style="flex:1; overflow-y:auto; color: #888; font-size: 13px;">Riwayat Sesi</div>
+    <button onclick="location.reload()" style="padding:12px; border-radius:10px; background:var(--accent); color:white; border:none; font-weight:bold; cursor:pointer;">NEW CHAT</button>
+</div>
+
+<div class="main">
+    <div class="header">
+        <div style="display:flex; align-items:center; gap:20px;">
+            <button class="btn-header" onclick="toggleMenu()">☰</button>
+            <span class="header-title">GeroAi</span>
+        </div>
+        <button class="btn-header" onclick="toggleTheme()" id="t-icon">🌙</button>
+    </div>
+
+    <div id="chat-window">
+        <div class="msg ai-msg">Halo bos! Ini <b>GeroAi</b>. Kamu bisa ketik atau ngomong langsung ke saya (klik ikon Mic).</div>
+    </div>
+
+    <div class="input-area">
+        <div class="input-wrap">
+            <i class="fas fa-microphone btn-voice" id="mic-btn" onclick="startVoice()"></i>
+            <input type="text" id="userInput" placeholder="Tanya GeroAi..." onkeypress="if(event.key==='Enter') kirim()">
+            <button class="btn-header" onclick="kirim()" style="color:var(--accent); font-size: 22px;">➤</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const KEY = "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";
+    let memory = [];
+
+    // Renderer Fix (Anti Object Object)
+    const renderer = new marked.Renderer();
+    renderer.code = function(args) {
+        const code = typeof args === 'object' ? args.text : arguments[0];
+        const lang = typeof args === 'object' ? args.lang : arguments[1];
+        const id = 'code-' + Math.random().toString(36).substr(2, 9);
+        const escaped = code.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        return `<div class="code-container"><div class="code-header"><span>${lang || 'code'}</span><button class="copy-btn" onclick="copyCode('${id}')">COPY</button></div><pre><code class="hljs" id="${id}">${escaped}</code></pre></div>`;
+    };
+    marked.setOptions({ renderer });
+
+    function toggleMenu() { document.getElementById('sidebar').classList.toggle('active'); document.getElementById('overlay').classList.toggle('active'); }
+    function toggleTheme() { document.body.setAttribute('data-theme', document.body.getAttribute('data-theme') === 'light' ? '' : 'light'); }
+
+    // FITUR: NGOBROL (STT)
+    function startVoice() {
+        const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+        recognition.lang = 'id-ID';
+        const micBtn = document.getElementById('mic-btn');
+        recognition.onstart = () => micBtn.classList.add('listening');
+        recognition.onend = () => micBtn.classList.remove('listening');
+        recognition.onresult = (event) => {
+            document.getElementById('userInput').value = event.results[0][0].transcript;
+            kirim();
+        };
+        recognition.start();
+    }
+
+    // FITUR: BISA NGOMONG (TTS)
+    function speak(text) {
+        const msg = new SpeechSynthesisUtterance();
+        msg.text = text.replace(/```[\s\S]*?```/g, "Berikut adalah kodenya"); // Jangan baca kode
+        msg.lang = 'id-ID';
+        window.speechSynthesis.speak(msg);
+    }
+
+    async function kirim() {
+        const inp = document.getElementById('userInput');
+        const txt = inp.value.trim();
+        if (!txt) return;
+
+        tambahBubble(txt, 'user-msg');
+        inp.value = '';
+        const id = "AI-" + Date.now();
+        tambahBubble("Berfikir...", 'ai-msg', id);
+        scroll();
+
+        memory.push({ role: "user", content: txt });
+
+        try {
+            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${KEY}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    model: "llama-3.3-70b-versatile",
+                    messages: [{ role: "system", content: document.getElementById('perso').value }, ...memory.slice(-6)]
+                })
+            });
+            const data = await res.json();
+            const ans = data.choices[0].message.content;
+            memory.push({ role: "assistant", content: ans });
+            
+            const box = document.getElementById(id);
+            box.innerHTML = marked.parse(ans);
+            box.innerHTML += `<div class="msg-tools">
+                <div class="tool-btn" onclick="speak(this.parentElement.parentElement.innerText)"><i class="fas fa-volume-up"></i> Bicara</div>
+                <div class="tool-btn" onclick="navigator.clipboard.writeText(this.parentElement.parentElement.innerText.replace('Bicara', ''))"><i class="far fa-copy"></i> Salin</div>
+            </div>`;
+            hljs.highlightAll();
+            scroll();
+        } catch (e) { document.getElementById(id).innerText = "Duh, sinyalnya bos!"; }
+    }
+
+    function tambahBubble(t, cl, id=null) {
+        const d = document.createElement('div');
+        d.className = `msg ${cl}`;
+        if(id) d.id = id;
+        d.innerHTML = t;
+        document.getElementById('chat-window').appendChild(d);
+    }
+
+    function copyCode(id) {
+        navigator.clipboard.writeText(document.getElementById(id).innerText);
+        event.target.innerText = "COPIED!";
+        setTimeout(() => event.target.innerText = "COPY", 2000);
+    }
+
+    function scroll() { const w = document.getElementById('chat-window'); setTimeout(() => w.scrollTo({top: w.scrollHeight, behavior: 'smooth'}), 150); }
+    function savePerso() { localStorage.setItem('gero_p', document.getElementById('perso').value); alert("Sifat Disimpan!"); }
+</script>
+</body>
+</html>
